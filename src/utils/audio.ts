@@ -5,14 +5,15 @@ let audioCtx: AudioContext | null = null;
 let activeNodes: { stop: () => void }[] = [];
 
 export function getSoundSettings(): { muted: boolean; volume: number } {
-  if (typeof window === 'undefined') return { muted: false, volume: 0.85 };
+  if (typeof window === 'undefined') return { muted: true, volume: 0.85 };
   try {
-    const muted = localStorage.getItem('chakri_sound_muted') === 'true';
+    const stored = localStorage.getItem('chakri_sound_muted');
+    const muted = stored !== 'false';
     const volumeStr = localStorage.getItem('chakri_sound_volume');
     const volume = volumeStr !== null ? parseFloat(volumeStr) : 0.85;
     return { muted, volume: isNaN(volume) ? 0.85 : volume };
   } catch {
-    return { muted: false, volume: 0.85 };
+    return { muted: true, volume: 0.85 };
   }
 }
 

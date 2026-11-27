@@ -38,6 +38,8 @@ export interface Project {
   numericId: number;
   title: string;
   subtitle: string;
+  tagline?: string;
+  caseStudyPath?: string;
   category: string;
   year: string;
   matchScore: string;

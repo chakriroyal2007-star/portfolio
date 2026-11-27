@@ -7,9 +7,10 @@ import { projectsData } from '../data/projects';
 
 interface ProjectShowcaseProps {
   onOpenProject: (project: Project) => void;
+  onOpenCaseStudy?: (path: string) => void;
 }
 
-export const ProjectShowcase: React.FC<ProjectShowcaseProps> = ({ onOpenProject }) => {
+export const ProjectShowcase: React.FC<ProjectShowcaseProps> = ({ onOpenProject, onOpenCaseStudy }) => {
   return (
     <section
       id="projects"
@@ -121,6 +122,41 @@ export const ProjectShowcase: React.FC<ProjectShowcaseProps> = ({ onOpenProject 
               }}
             />
 
+            {/* Featured Screenshot Preview */}
+            {project.image && (
+              <div
+                style={{
+                  position: 'relative',
+                  width: '100%',
+                  aspectRatio: '16 / 9',
+                  overflow: 'hidden',
+                  background: '#09090B',
+                  borderBottom: '1px solid rgba(255, 255, 255, 0.06)',
+                }}
+              >
+                <img
+                  src={project.image}
+                  alt={`${project.title} preview`}
+                  loading="lazy"
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                    objectPosition: 'top center',
+                    display: 'block',
+                  }}
+                />
+                <div
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    background: 'linear-gradient(180deg, transparent 50%, rgba(20, 20, 20, 0.92) 100%)',
+                    pointerEvents: 'none',
+                  }}
+                />
+              </div>
+            )}
+
             {/* Card Header & Metadata */}
             <div style={{ padding: '1.75rem 1.75rem 1rem' }}>
               <div
@@ -175,12 +211,26 @@ export const ProjectShowcase: React.FC<ProjectShowcaseProps> = ({ onOpenProject 
                   fontSize: '0.84rem',
                   color: '#CBD5E1',
                   fontWeight: 600,
-                  marginBottom: '1rem',
+                  marginBottom: project.tagline ? '0.45rem' : '1rem',
                   lineHeight: 1.4,
                 }}
               >
                 {project.subtitle}
               </div>
+
+              {project.tagline && (
+                <div
+                  style={{
+                    fontSize: '0.82rem',
+                    color: project.accentColor || '#E50914',
+                    fontWeight: 700,
+                    fontStyle: 'italic',
+                    marginBottom: '0.75rem',
+                  }}
+                >
+                  {project.tagline}
+                </div>
+              )}
 
               <p
                 style={{
@@ -228,28 +278,54 @@ export const ProjectShowcase: React.FC<ProjectShowcaseProps> = ({ onOpenProject 
                 gap: '0.75rem',
               }}
             >
-              <button
-                onClick={() => onOpenProject(project)}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: '#FFFFFF',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  fontSize: '0.84rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  padding: 0,
-                  transition: 'color 0.2s',
-                }}
-                onMouseEnter={(e) => (e.currentTarget.style.color = project.accentColor || '#E50914')}
-                onMouseLeave={(e) => (e.currentTarget.style.color = '#FFFFFF')}
-                aria-label={`View deep dive architectural details for ${project.title}`}
-              >
-                <Info size={16} color={project.accentColor || '#E50914'} />
-                <span>Architecture & Deep Dive</span>
-              </button>
+              {project.caseStudyPath && onOpenCaseStudy ? (
+                <button
+                  onClick={() => onOpenCaseStudy(project.caseStudyPath!)}
+                  style={{
+                    background: project.accentColor || '#E50914',
+                    border: 'none',
+                    color: '#FFFFFF',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.45rem',
+                    fontSize: '0.82rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    padding: '0.45rem 0.9rem',
+                    borderRadius: '4px',
+                    transition: 'opacity 0.2s',
+                  }}
+                  onMouseEnter={(e) => (e.currentTarget.style.opacity = '0.9')}
+                  onMouseLeave={(e) => (e.currentTarget.style.opacity = '1')}
+                  aria-label={`Read case study for ${project.title}`}
+                >
+                  <Info size={15} />
+                  <span>Read case study</span>
+                </button>
+              ) : (
+                <button
+                  onClick={() => onOpenProject(project)}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: '#FFFFFF',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                    fontSize: '0.84rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    padding: 0,
+                    transition: 'color 0.2s',
+                  }}
+                  onMouseEnter={(e) => (e.currentTarget.style.color = project.accentColor || '#E50914')}
+                  onMouseLeave={(e) => (e.currentTarget.style.color = '#FFFFFF')}
+                  aria-label={`View deep dive architectural details for ${project.title}`}
+                >
+                  <Info size={16} color={project.accentColor || '#E50914'} />
+                  <span>Architecture & Deep Dive</span>
+                </button>
+              )}
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem' }}>
                 {project.githubUrl && (
@@ -272,7 +348,7 @@ export const ProjectShowcase: React.FC<ProjectShowcaseProps> = ({ onOpenProject 
                     aria-label={`View source code of ${project.title} on GitHub`}
                   >
                     <GithubIcon size={15} />
-                    <span>GitHub</span>
+                    <span>{project.caseStudyPath ? 'Source code' : 'GitHub'}</span>
                   </a>
                 )}
 
@@ -307,7 +383,7 @@ export const ProjectShowcase: React.FC<ProjectShowcaseProps> = ({ onOpenProject 
                     aria-label={`Open live demonstration of ${project.title}`}
                   >
                     <ExternalLink size={13} />
-                    <span>Live Demo</span>
+                    <span>{project.caseStudyPath ? 'Prototype demo' : 'Live Demo'}</span>
                   </a>
                 )}
               </div>

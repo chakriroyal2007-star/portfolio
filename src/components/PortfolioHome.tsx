@@ -20,12 +20,14 @@ interface PortfolioHomeProps {
   activeProfile: ProfileType;
   onSwitchProfile: () => void;
   onReplayIntro: () => void;
+  onOpenCaseStudy?: (path: string) => void;
 }
 
 export const PortfolioHome: React.FC<PortfolioHomeProps> = ({
   activeProfile,
   onSwitchProfile,
   onReplayIntro,
+  onOpenCaseStudy,
 }) => {
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
   const [resumeModalOpen, setResumeModalOpen] = useState(false);
@@ -79,56 +81,15 @@ export const PortfolioHome: React.FC<PortfolioHomeProps> = ({
           }}
           aria-label="Interactive 3D Architectural Studio with Chakradhar Avatar"
         >
-          {/* Real-time 3D Architectural World with Avatar & Project Monoliths */}
+          {/* Real-time 3D Architectural World with Avatar & TERA Display */}
           <CinematicWorldCanvas
             activeProfile={activeProfile}
             onSelectProject={(proj) => setSelectedProject(proj)}
-            onExploreSkills={() => scrollToSection('skills')}
+            onOpenCaseStudy={onOpenCaseStudy}
+            onExploreProjects={() => scrollToSection('projects')}
             onViewResume={() => setResumeModalOpen(true)}
+            onSwitchToClassic={() => setViewMode('classic')}
           />
-
-          {/* Quick Jump Ribbon at the base of the 3D canvas */}
-          <div
-            style={{
-              position: 'absolute',
-              bottom: '0.8rem',
-              right: '2.5rem',
-              zIndex: 15,
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.8rem',
-            }}
-          >
-            <button
-              onClick={() => scrollToSection('projects')}
-              style={{
-                background: 'rgba(255, 255, 255, 0.08)',
-                border: '1px solid rgba(255, 255, 255, 0.16)',
-                borderRadius: '999px',
-                padding: '0.4rem 0.9rem',
-                color: '#CBD5E1',
-                fontSize: '0.76rem',
-                fontFamily: 'var(--font-mono, monospace)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                cursor: 'pointer',
-                transition: 'all 0.2s',
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.color = '#FFFFFF';
-                e.currentTarget.style.borderColor = '#E50914';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.color = '#CBD5E1';
-                e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.16)';
-              }}
-              aria-label="Scroll to detailed project specifications"
-            >
-              <span>EXPLORE SPECIFICATIONS</span>
-              <ArrowDown size={13} color="#E50914" />
-            </button>
-          </div>
         </section>
       ) : (
         <div id="hero">
@@ -148,7 +109,10 @@ export const PortfolioHome: React.FC<PortfolioHomeProps> = ({
       <main style={{ flex: 1, position: 'relative', zIndex: 10 }}>
         {/* 4. Featured Projects Catalogue */}
         <div id="projects">
-          <ProjectShowcase onOpenProject={(proj) => setSelectedProject(proj)} />
+          <ProjectShowcase
+            onOpenProject={(proj) => setSelectedProject(proj)}
+            onOpenCaseStudy={onOpenCaseStudy}
+          />
         </div>
 
         {/* 5. Technical Skills Section */}

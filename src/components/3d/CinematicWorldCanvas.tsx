@@ -1,43 +1,47 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import * as THREE from 'three';
+import { ArrowRight, Box, ExternalLink, FileText, Layers, Play, RotateCcw, Sparkles } from 'lucide-react';
 import { ChakradharAvatar } from './ChakradharAvatar';
 import { Project } from '../../types';
 import { projectsData } from '../../data/projects';
 
 interface CinematicWorldCanvasProps {
   onSelectProject: (project: Project) => void;
-  activeProfile?: string;
-  onExploreSkills?: () => void;
+  onOpenCaseStudy?: (path: string) => void;
+  onExploreProjects?: () => void;
   onViewResume?: () => void;
+  onSwitchToClassic?: () => void;
+  activeProfile?: string;
   className?: string;
 }
 
 export const CinematicWorldCanvas: React.FC<CinematicWorldCanvasProps> = ({
   onSelectProject,
-  activeProfile = 'developer',
-  onExploreSkills,
+  onOpenCaseStudy,
+  onExploreProjects,
   onViewResume,
+  onSwitchToClassic,
   className = '',
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [hasWebGL, setHasWebGL] = useState(true);
-  const [activeProjectHover, setActiveProjectHover] = useState<string | null>(null);
-  const [isCinematicDone, setIsCinematicDone] = useState(false);
+  const [teraFocused, setTeraFocused] = useState(false);
+  const [isWalkingToTera, setIsWalkingToTera] = useState(false);
 
-  // References for cross-scope access
   const avatarRef = useRef<ChakradharAvatar | null>(null);
-  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+  const walkActionRef = useRef<(() => void) | null>(null);
+  const resetActionRef = useRef<(() => void) | null>(null);
+  const waveActionRef = useRef<(() => void) | null>(null);
+
+  const teraProject = projectsData[0];
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
-    // Check reduced motion
-    const prefersReducedMotion = window.matchMedia(
-      '(prefers-reduced-motion: reduce)'
-    ).matches;
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isMobile = window.innerWidth < 768;
 
-    // WebGL Renderer Setup
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
@@ -59,279 +63,202 @@ export const CinematicWorldCanvas: React.FC<CinematicWorldCanvasProps> = ({
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.22;
 
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x000000);
-    scene.fog = new THREE.FogExp2(0x000000, 0.08);
+    scene.background = new THREE.Color(0x040406);
+    scene.fog = new THREE.FogExp2(0x040406, 0.065);
 
-    // Camera setup: Centered cinematic perspective
-    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 80);
-    camera.position.set(0, 1.8, 5.8);
-    camera.lookAt(0, 1.1, 0);
-    cameraRef.current = camera;
+    // Closer 3/4 framing on arrival so face & blazer are clear
+    const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 60);
+    const closeCamPos = new THREE.Vector3(0.42, 1.54, isMobile ? 2.75 : 2.25);
+    const closeLookAt = new THREE.Vector3(0.05, 1.4, 0);
 
-    // -------------------------------------------------------------------------
-    // 1. LIGHTING (Photo 1 Aesthetic: Dark with Crimson Rim & Soft White Key)
-    // -------------------------------------------------------------------------
-    // Ambient light baseline
-    const ambientLight = new THREE.AmbientLight(0x0d0d10, 1.4);
+    const wideCamPos = new THREE.Vector3(0.45, 1.48, isMobile ? 4.8 : 3.95);
+    const wideLookAt = new THREE.Vector3(0.95, 1.22, -0.45);
+
+    camera.position.copy(closeCamPos);
+    camera.lookAt(closeLookAt);
+
+    // Soft key light on face + restrained red rim light
+    const ambientLight = new THREE.AmbientLight(0x18181f, 1.5);
     scene.add(ambientLight);
 
-    // Spotlight over Avatar Center Stage
-    const avatarSpotlight = new THREE.SpotLight(0xffffff, 3.2, 18, Math.PI * 0.22, 0.65, 1.2);
-    avatarSpotlight.position.set(0, 6.2, 1.5);
-    avatarSpotlight.target.position.set(0, 0.8, 0);
-    avatarSpotlight.castShadow = true;
-    avatarSpotlight.shadow.mapSize.width = 1024;
-    avatarSpotlight.shadow.mapSize.height = 1024;
-    avatarSpotlight.shadow.bias = -0.0005;
-    scene.add(avatarSpotlight);
-    scene.add(avatarSpotlight.target);
+    const faceKeyLight = new THREE.DirectionalLight(0xfff5eb, 2.4);
+    faceKeyLight.position.set(-1.8, 2.4, 3.2);
+    faceKeyLight.castShadow = true;
+    faceKeyLight.shadow.mapSize.set(1024, 1024);
+    faceKeyLight.shadow.bias = -0.0005;
+    scene.add(faceKeyLight);
 
-    // Iconic Crimson Directional Rim Light (from behind-right, matching Photo 1)
-    const crimsonRimLight = new THREE.DirectionalLight(0xe50914, 4.0);
-    crimsonRimLight.position.set(3.5, 3.0, -3.5);
+    const softFillLight = new THREE.DirectionalLight(0xdbeafe, 0.9);
+    softFillLight.position.set(2.2, 1.8, 2.5);
+    scene.add(softFillLight);
+
+    const crimsonRimLight = new THREE.DirectionalLight(0xe50914, 2.8);
+    crimsonRimLight.position.set(2.8, 2.6, -2.8);
     scene.add(crimsonRimLight);
 
-    // Cool White Key Light (front-left soft fill)
-    const keyLight = new THREE.DirectionalLight(0xf1f5f9, 2.2);
-    keyLight.position.set(-3.5, 4.0, 4.5);
-    scene.add(keyLight);
-
-    // -------------------------------------------------------------------------
-    // 2. ARCHITECTURAL GALLERY ENVIRONMENT
-    // -------------------------------------------------------------------------
-    // Obsidian Reflective Floor Grid
-    const floorGeom = new THREE.PlaneGeometry(35, 35);
+    // Reflective obsidian floor & subtle red stage ring
+    const floorGeom = new THREE.PlaneGeometry(30, 30);
     const floorMat = new THREE.MeshStandardMaterial({
-      color: 0x08080a,
-      roughness: 0.22,
-      metalness: 0.82,
+      color: 0x060609,
+      roughness: 0.24,
+      metalness: 0.78,
     });
     const floorMesh = new THREE.Mesh(floorGeom, floorMat);
     floorMesh.rotation.x = -Math.PI * 0.5;
-    floorMesh.position.y = 0;
     floorMesh.receiveShadow = true;
     scene.add(floorMesh);
 
-    // Architectural Grid Lines
-    const gridHelper = new THREE.GridHelper(30, 30, 0x330006, 0x16161a);
+    const gridHelper = new THREE.GridHelper(24, 24, 0x2a0509, 0x121218);
     gridHelper.position.y = 0.002;
     scene.add(gridHelper);
 
-    // Center Stage Subtle Circular Pedestal
-    const stageCircleGeom = new THREE.RingGeometry(1.4, 1.43, 64);
-    const stageCircleMat = new THREE.MeshBasicMaterial({
+    const ringGeom = new THREE.RingGeometry(0.95, 0.98, 64);
+    const ringMat = new THREE.MeshBasicMaterial({
       color: 0xe50914,
       transparent: true,
-      opacity: 0.35,
+      opacity: 0.4,
       side: THREE.DoubleSide,
     });
-    const stageCircle = new THREE.Mesh(stageCircleGeom, stageCircleMat);
-    stageCircle.rotation.x = -Math.PI * 0.5;
-    stageCircle.position.y = 0.005;
-    scene.add(stageCircle);
+    const stageRing = new THREE.Mesh(ringGeom, ringMat);
+    stageRing.rotation.x = -Math.PI * 0.5;
+    stageRing.position.y = 0.004;
+    scene.add(stageRing);
 
-    // -------------------------------------------------------------------------
-    // 3. CHAKRADHAR 3D AVATAR INSTANTIATION
-    // -------------------------------------------------------------------------
+    // Instantiate Avatar
     const avatar = new ChakradharAvatar();
     avatarRef.current = avatar;
+    avatar.group.position.set(0, 0, 0);
+    avatar.setFacingAngle(0.14); // Subtle 3/4 pose on arrival
+    avatar.setAnimation('idle');
     scene.add(avatar.group);
 
-    // Entrance Animation State
-    let isEntering = !prefersReducedMotion;
-    let entranceProgress = prefersReducedMotion ? 1 : 0;
-    const entranceStartPos = new THREE.Vector3(0, 0, -3.8);
-    const entranceEndPos = new THREE.Vector3(0, 0, 0);
+    // Prominent TERA Display Pedestal
+    const teraGroup = new THREE.Group();
+    const teraPos = new THREE.Vector3(1.75, 0, -0.85);
+    teraGroup.position.copy(teraPos);
+    teraGroup.rotation.y = -0.35;
 
-    if (isEntering) {
-      avatar.group.position.copy(entranceStartPos);
-      avatar.setAnimation('walk');
-      avatar.setFacingAngle(0);
-      avatarSpotlight.intensity = 0.8;
-    } else {
-      avatar.group.position.copy(entranceEndPos);
-      avatar.setAnimation('idle');
-      avatar.setFacingAngle(0);
-      avatarSpotlight.intensity = 3.2;
-      setIsCinematicDone(true);
-    }
+    const pedGeom = new THREE.CylinderGeometry(0.45, 0.52, 0.72, 24);
+    const pedMat = new THREE.MeshStandardMaterial({ color: 0x111217, roughness: 0.3, metalness: 0.8 });
+    const pedMesh = new THREE.Mesh(pedGeom, pedMat);
+    pedMesh.position.y = 0.36;
+    pedMesh.castShadow = true;
+    pedMesh.receiveShadow = true;
+    teraGroup.add(pedMesh);
 
-    // -------------------------------------------------------------------------
-    // 4. INTERACTIVE 3D PROJECT MONOLITHS (3 Curated Projects)
-    // -------------------------------------------------------------------------
-    interface MonolithData {
-      project: Project;
-      position: THREE.Vector3;
-      group: THREE.Group;
-      beaconLight: THREE.PointLight;
-      plaqueMesh: THREE.Mesh;
-      accentColor: string;
-    }
+    const frameGeom = new THREE.BoxGeometry(1.56, 0.94, 0.05);
+    const frameMat = new THREE.MeshStandardMaterial({
+      color: 0x18181f,
+      roughness: 0.25,
+      metalness: 0.8,
+      emissive: new THREE.Color(0xe50914),
+      emissiveIntensity: 0.12,
+    });
+    const frameMesh = new THREE.Mesh(frameGeom, frameMat);
+    frameMesh.position.y = 1.38;
+    frameMesh.castShadow = true;
+    teraGroup.add(frameMesh);
 
-    const monoliths: MonolithData[] = [];
-    const monolithPositions = [
-      new THREE.Vector3(-2.8, 0, 0.3), // 1. Intervo AI (Left)
-      new THREE.Vector3(0, 0, -2.4),    // 2. Cyber Trace (Center-Back)
-      new THREE.Vector3(2.8, 0, 0.3),  // 3. Smart Classroom (Right)
-    ];
+    const screenGeom = new THREE.PlaneGeometry(1.46, 0.84);
+    const screenMat = new THREE.MeshBasicMaterial({ color: 0x14161f });
+    const screenMesh = new THREE.Mesh(screenGeom, screenMat);
+    screenMesh.position.set(0, 1.38, 0.028);
+    teraGroup.add(screenMesh);
 
-    projectsData.slice(0, 3).forEach((proj, idx) => {
-      const pos = monolithPositions[idx] || new THREE.Vector3(idx * 2, 0, 0);
-      const mGroup = new THREE.Group();
-      mGroup.position.copy(pos);
-      mGroup.name = `Monolith_${proj.id}`;
-
-      // Pedestal Base (Dark architectural cylinder)
-      const baseGeom = new THREE.CylinderGeometry(0.38, 0.44, 0.85, 24);
-      const baseMat = new THREE.MeshStandardMaterial({
-        color: 0x141416,
-        roughness: 0.3,
-        metalness: 0.8,
-      });
-      const baseMesh = new THREE.Mesh(baseGeom, baseMat);
-      baseMesh.position.y = 0.425;
-      baseMesh.castShadow = true;
-      baseMesh.receiveShadow = true;
-      mGroup.add(baseMesh);
-
-      // Glowing Pedestal Ring
-      const pColor = new THREE.Color(proj.accentColor || 0xe50914);
-      const ringGeom = new THREE.TorusGeometry(0.42, 0.015, 16, 32);
-      const ringMat = new THREE.MeshStandardMaterial({
-        color: pColor,
-        emissive: pColor,
-        emissiveIntensity: 0.8,
-        roughness: 0.2,
-      });
-      const pRing = new THREE.Mesh(ringGeom, ringMat);
-      pRing.rotation.x = Math.PI * 0.5;
-      pRing.position.y = 0.84;
-      mGroup.add(pRing);
-
-      // Floating Holographic Display Plaque
-      const plaqueGeom = new THREE.BoxGeometry(0.65, 0.45, 0.04);
-      const plaqueMat = new THREE.MeshPhysicalMaterial({
-        color: 0x181820,
-        emissive: pColor,
-        emissiveIntensity: 0.15,
-        roughness: 0.1,
-        metalness: 0.3,
-        transmission: 0.7,
-        transparent: true,
-        opacity: 0.85,
-        clearcoat: 1.0,
-      });
-      const plaqueMesh = new THREE.Mesh(plaqueGeom, plaqueMat);
-      plaqueMesh.position.y = 1.35;
-      plaqueMesh.castShadow = true;
-      mGroup.add(plaqueMesh);
-
-      // Rotating Crystalline Core inside Plaque
-      const coreGeom = new THREE.OctahedronGeometry(0.12, 0);
-      const coreMat = new THREE.MeshStandardMaterial({
-        color: pColor,
-        emissive: pColor,
-        emissiveIntensity: 0.9,
-        wireframe: true,
-      });
-      const coreMesh = new THREE.Mesh(coreGeom, coreMat);
-      coreMesh.position.y = 1.35;
-      mGroup.add(coreMesh);
-
-      // Point Light Illuminating Monolith
-      const beaconLight = new THREE.PointLight(pColor, 1.2, 5);
-      beaconLight.position.set(0, 1.6, 0.2);
-      mGroup.add(beaconLight);
-
-      scene.add(mGroup);
-
-      monoliths.push({
-        project: proj,
-        position: pos,
-        group: mGroup,
-        beaconLight,
-        plaqueMesh,
-        accentColor: proj.accentColor || '#E50914',
-      });
+    // Lazy-load TERA dashboard screenshot onto the 3D display
+    const texLoader = new THREE.TextureLoader();
+    const teraTexture = texLoader.load('/assets/tera/operator-dashboard.png', (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      screenMat.color.setHex(0xffffff);
+      screenMat.map = tex;
+      screenMat.needsUpdate = true;
     });
 
-    // -------------------------------------------------------------------------
-    // 5. RAYCASTING & POINTER INTERACTION
-    // -------------------------------------------------------------------------
+    const teraLight = new THREE.PointLight(0xe50914, 1.4, 4.5);
+    teraLight.position.set(0, 1.5, 0.6);
+    teraGroup.add(teraLight);
+    scene.add(teraGroup);
+
+    // Choreography State
+    let mode: 'arrival' | 'walking_to_tera' | 'presenting_tera' | 'waving' = 'arrival';
+    let walkProgress = 0;
+    let waveTimer = 0;
+    const walkStartPos = new THREE.Vector3(0, 0, 0);
+    const walkEndPos = new THREE.Vector3(0.85, 0, -0.35);
+
+    const currentCamPos = closeCamPos.clone();
+    const currentLookTarget = closeLookAt.clone();
+    const desiredCamPos = closeCamPos.clone();
+    const desiredLookTarget = closeLookAt.clone();
+    let pointerOffset = new THREE.Vector2(0, 0);
+
+    walkActionRef.current = () => {
+      if (prefersReducedMotion) {
+        avatar.group.position.copy(walkEndPos);
+        avatar.setFacingAngle(Math.atan2(teraPos.x - walkEndPos.x, teraPos.z - walkEndPos.z));
+        avatar.setAnimation('present');
+        currentCamPos.copy(wideCamPos);
+        currentLookTarget.copy(wideLookAt);
+        mode = 'presenting_tera';
+        setTeraFocused(true);
+        setIsWalkingToTera(false);
+        return;
+      }
+      mode = 'walking_to_tera';
+      walkProgress = 0;
+      walkStartPos.copy(avatar.group.position);
+      setIsWalkingToTera(true);
+      setTeraFocused(true);
+      avatar.setAnimation('walk');
+      const walkAngle = Math.atan2(walkEndPos.x - walkStartPos.x, walkEndPos.z - walkStartPos.z);
+      avatar.setFacingAngle(walkAngle);
+    };
+
+    resetActionRef.current = () => {
+      mode = 'arrival';
+      setTeraFocused(false);
+      setIsWalkingToTera(false);
+      avatar.group.position.set(0, 0, 0);
+      avatar.setFacingAngle(0.14);
+      avatar.setAnimation('idle');
+    };
+
+    waveActionRef.current = () => {
+      if (prefersReducedMotion) return;
+      mode = 'waving';
+      waveTimer = 0;
+      avatar.setFacingAngle(0.1);
+      avatar.setAnimation('wave');
+    };
+
     const raycaster = new THREE.Raycaster();
-    const mouse = new THREE.Vector2(-999, -999);
-    let targetCameraX = 0;
-    let targetCameraY = 1.8;
+    const pointerNdc = new THREE.Vector2();
 
     const handlePointerMove = (e: MouseEvent) => {
+      if (isMobile || prefersReducedMotion) return;
       const rect = renderer.domElement.getBoundingClientRect();
       const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       const ny = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-
-      mouse.x = nx;
-      mouse.y = ny;
-
-      // Pass look-at coordinates to avatar
+      pointerOffset.set(nx, ny);
       avatar.setLookAt(nx, ny);
-
-      // Gentle parallax sway on camera
-      if (!prefersReducedMotion) {
-        targetCameraX = nx * 0.45;
-        targetCameraY = 1.8 + ny * 0.25;
-      }
-
-      // Raycast check for hover on project monoliths
-      raycaster.setFromCamera(mouse, camera);
-      let hoveredId: string | null = null;
-
-      monoliths.forEach((m) => {
-        const intersects = raycaster.intersectObjects(m.group.children, true);
-        if (intersects.length > 0) {
-          hoveredId = m.project.id;
-          m.beaconLight.intensity = 2.4;
-          m.plaqueMesh.scale.set(1.08, 1.08, 1.08);
-
-          // Avatar gestures toward hovered project
-          if (!isEntering) {
-            avatar.setAnimation('present');
-            const angleToMonolith = Math.atan2(
-              m.position.x - avatar.group.position.x,
-              m.position.z - avatar.group.position.z
-            );
-            avatar.setFacingAngle(angleToMonolith);
-          }
-        } else {
-          m.beaconLight.intensity = 1.2;
-          m.plaqueMesh.scale.set(1.0, 1.0, 1.0);
-        }
-      });
-
-      if (!hoveredId && !isEntering) {
-        avatar.setAnimation('idle');
-        avatar.setFacingAngle(0); // Face user camera
-      }
-
-      setActiveProjectHover(hoveredId);
     };
 
     const handleClick = (e: MouseEvent) => {
       const rect = renderer.domElement.getBoundingClientRect();
-      mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-
-      raycaster.setFromCamera(mouse, camera);
-
-      // Check click on monoliths
-      for (const m of monoliths) {
-        const intersects = raycaster.intersectObjects(m.group.children, true);
-        if (intersects.length > 0) {
-          onSelectProject(m.project);
-          return;
+      pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNdc, camera);
+      const hits = raycaster.intersectObjects(teraGroup.children, true);
+      if (hits.length > 0) {
+        if (mode === 'presenting_tera' && onOpenCaseStudy) {
+          onOpenCaseStudy('/projects/tera');
+        } else {
+          walkActionRef.current?.();
         }
       }
     };
@@ -339,7 +266,6 @@ export const CinematicWorldCanvas: React.FC<CinematicWorldCanvasProps> = ({
     window.addEventListener('mousemove', handlePointerMove, { passive: true });
     renderer.domElement.addEventListener('click', handleClick);
 
-    // Handle Window Resize
     const handleResize = () => {
       if (!container) return;
       const w = container.clientWidth;
@@ -350,105 +276,206 @@ export const CinematicWorldCanvas: React.FC<CinematicWorldCanvasProps> = ({
     };
     window.addEventListener('resize', handleResize);
 
-    // -------------------------------------------------------------------------
-    // 6. MAIN RENDER & ANIMATION LOOP
-    // -------------------------------------------------------------------------
-    let animationFrameId: number;
+    // Offscreen & tab visibility pause
+    let isVisible = true;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        isVisible = entries[0]?.isIntersecting ?? true;
+      },
+      { threshold: 0.05 }
+    );
+    observer.observe(container);
+
+    const handleVisibility = () => {
+      isVisible = document.visibilityState === 'visible';
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    let rafId = 0;
     const clock = new THREE.Clock();
 
     const animate = () => {
-      animationFrameId = requestAnimationFrame(animate);
+      rafId = requestAnimationFrame(animate);
+      if (!isVisible) {
+        clock.getDelta();
+        return;
+      }
 
       const delta = clock.getDelta();
-      const elapsedTime = clock.getElapsedTime();
 
-      // Handle Cinematic Avatar Entrance
-      if (isEntering) {
-        entranceProgress += delta * 0.65; // ~2.2 seconds entrance walk
-        if (entranceProgress >= 1) {
-          entranceProgress = 1;
-          isEntering = false;
-          avatar.group.position.copy(entranceEndPos);
+      if (mode === 'walking_to_tera') {
+        walkProgress = Math.min(walkProgress + delta * 0.72, 1);
+        const eased = 1 - Math.pow(1 - walkProgress, 2);
+        avatar.group.position.lerpVectors(walkStartPos, walkEndPos, eased);
+        if (walkProgress >= 1) {
+          mode = 'presenting_tera';
+          setIsWalkingToTera(false);
+          avatar.setAnimation('present');
+          const angleToDisplay = Math.atan2(
+            teraPos.x - walkEndPos.x,
+            teraPos.z - walkEndPos.z
+          );
+          avatar.setFacingAngle(angleToDisplay);
+        }
+      } else if (mode === 'waving') {
+        waveTimer += delta;
+        if (waveTimer >= 2.2) {
+          mode = 'arrival';
           avatar.setAnimation('idle');
-          avatar.setFacingAngle(0);
-          setIsCinematicDone(true);
-        } else {
-          avatar.group.position.lerpVectors(entranceStartPos, entranceEndPos, entranceProgress);
-          avatarSpotlight.intensity = THREE.MathUtils.lerp(0.8, 3.2, entranceProgress);
+          avatar.setFacingAngle(0.14);
         }
       }
 
-      // Update Avatar Animation State & Skeleton
-      avatar.update(delta);
+      avatar.update(delta, prefersReducedMotion);
 
-      // Animate Monoliths: Gentle Floating & Crystal Rotation
-      monoliths.forEach((m, i) => {
-        const floatY = Math.sin(elapsedTime * 1.8 + i * 1.2) * 0.04;
-        m.plaqueMesh.position.y = 1.35 + floatY;
+      if (mode === 'walking_to_tera' || mode === 'presenting_tera') {
+        desiredCamPos.copy(wideCamPos);
+        desiredLookTarget.copy(wideLookAt);
+      } else {
+        desiredCamPos.copy(closeCamPos);
+        desiredLookTarget.copy(closeLookAt);
+      }
 
-        const core = m.group.children[3];
-        if (core) {
-          core.position.y = 1.35 + floatY;
-          core.rotation.y = elapsedTime * 0.8 + i;
-          core.rotation.x = Math.sin(elapsedTime * 0.5 + i) * 0.2;
-        }
-      });
+      if (!prefersReducedMotion && !isMobile) {
+        desiredCamPos.x += pointerOffset.x * 0.16;
+        desiredCamPos.y += pointerOffset.y * 0.08;
+      }
 
-      // Smooth Camera Parallax Damping
-      camera.position.x += (targetCameraX - camera.position.x) * 0.04;
-      camera.position.y += (targetCameraY - camera.position.y) * 0.04;
-      camera.lookAt(0, 1.1, 0);
+      const camLerp = Math.min(delta * 3.5, 1);
+      currentCamPos.lerp(desiredCamPos, camLerp);
+      currentLookTarget.lerp(desiredLookTarget, camLerp);
+      camera.position.copy(currentCamPos);
+      camera.lookAt(currentLookTarget);
 
       renderer.render(scene, camera);
     };
 
     animate();
 
-    // -------------------------------------------------------------------------
-    // 7. CLEANUP
-    // -------------------------------------------------------------------------
     return () => {
-      cancelAnimationFrame(animationFrameId);
+      cancelAnimationFrame(rafId);
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('mousemove', handlePointerMove);
       window.removeEventListener('resize', handleResize);
       renderer.domElement.removeEventListener('click', handleClick);
-
       if (container.contains(renderer.domElement)) {
         container.removeChild(renderer.domElement);
       }
-
       avatar.dispose();
+      teraTexture.dispose();
       floorGeom.dispose();
       floorMat.dispose();
-      gridHelper.dispose();
-      stageCircleGeom.dispose();
-      stageCircleMat.dispose();
+      ringGeom.dispose();
+      ringMat.dispose();
+      pedGeom.dispose();
+      pedMat.dispose();
+      frameGeom.dispose();
+      frameMat.dispose();
+      screenGeom.dispose();
+      screenMat.dispose();
       renderer.dispose();
     };
-  }, [onSelectProject]);
+  }, [onOpenCaseStudy]);
+
+  const handleExploreTera = useCallback(() => {
+    walkActionRef.current?.();
+  }, []);
 
   if (!hasWebGL) {
     return (
       <div
         style={{
           width: '100%',
-          height: '100%',
+          minHeight: '78vh',
+          background: 'radial-gradient(circle at 75% 25%, rgba(229,9,20,0.18), #040406 65%)',
           display: 'flex',
-          flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          background: '#000000',
-          color: '#FFFFFF',
           padding: '2rem',
-          textAlign: 'center',
         }}
       >
-        <h3 style={{ fontSize: '1.4rem', marginBottom: '0.5rem', color: '#E50914' }}>
-          3D Accelerator Mode Unavailable
-        </h3>
-        <p style={{ color: '#A3A3A3', maxWidth: '420px', fontSize: '0.9rem' }}>
-          WebGL is disabled or unsupported in your browser. You can explore the full portfolio via the document view.
-        </p>
+        <div
+          style={{
+            maxWidth: '820px',
+            width: '100%',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+            gap: '2rem',
+            alignItems: 'center',
+            background: 'rgba(14, 15, 20, 0.9)',
+            border: '1px solid rgba(255,255,255,0.1)',
+            borderRadius: '12px',
+            padding: '2rem',
+          }}
+        >
+          <img
+            src="/assets/avatars/chakri-front-ref.jpg"
+            alt="Beesabattini Chakradhar"
+            style={{ width: '100%', maxWidth: '260px', borderRadius: '10px', margin: '0 auto', display: 'block' }}
+          />
+          <div>
+            <p style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: '0.75rem', color: '#E50914', margin: '0 0 0.5rem 0' }}>
+              BEESABATTINI CHAKRADHAR PORTFOLIO
+            </p>
+            <h1 style={{ margin: '0 0 0.75rem 0', fontSize: '1.8rem', fontWeight: 800 }}>
+              Featured Build: TERA
+            </h1>
+            <p style={{ color: '#CBD5E1', fontSize: '0.95rem', margin: '0 0 1.25rem 0' }}>
+              {teraProject.description}
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
+              {onOpenCaseStudy && (
+                <button
+                  onClick={() => onOpenCaseStudy('/projects/tera')}
+                  style={{
+                    background: '#E50914',
+                    color: '#FFF',
+                    border: 'none',
+                    padding: '0.65rem 1.15rem',
+                    borderRadius: '6px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Read TERA Case Study
+                </button>
+              )}
+              {onExploreProjects && (
+                <button
+                  onClick={onExploreProjects}
+                  style={{
+                    background: 'rgba(255,255,255,0.08)',
+                    color: '#FFF',
+                    border: '1px solid rgba(255,255,255,0.18)',
+                    padding: '0.65rem 1.15rem',
+                    borderRadius: '6px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Projects
+                </button>
+              )}
+              {onViewResume && (
+                <button
+                  onClick={onViewResume}
+                  style={{
+                    background: 'rgba(255,255,255,0.08)',
+                    color: '#FFF',
+                    border: '1px solid rgba(255,255,255,0.18)',
+                    padding: '0.65rem 1.15rem',
+                    borderRadius: '6px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Resume
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
@@ -461,23 +488,23 @@ export const CinematicWorldCanvas: React.FC<CinematicWorldCanvasProps> = ({
         position: 'relative',
         width: '100%',
         height: '100%',
-        minHeight: '85vh',
-        background: '#000000',
+        minHeight: '82vh',
+        background: '#040406',
         overflow: 'hidden',
       }}
-      aria-label="3D Interactive Studio Gallery of Beesabattini Chakradhar"
+      aria-label="3D Interactive Studio of Beesabattini Chakradhar"
     >
-      {/* Subtle Cinematic HUD Overlay (Top Status & Bottom Project Pills) */}
+      {/* Minimal Top-Left Studio Label */}
       <div
         style={{
           position: 'absolute',
-          top: '1.5rem',
-          left: '2rem',
+          top: '1.25rem',
+          left: 'clamp(1rem, 3vw, 2rem)',
           zIndex: 10,
           pointerEvents: 'none',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
           <span
             style={{
               width: '8px',
@@ -491,81 +518,204 @@ export const CinematicWorldCanvas: React.FC<CinematicWorldCanvasProps> = ({
           <span
             style={{
               fontFamily: 'var(--font-mono, monospace)',
-              fontSize: '0.74rem',
+              fontSize: '0.72rem',
               fontWeight: 800,
-              color: '#FFFFFF',
-              letterSpacing: '0.14em',
+              color: '#E2E8F0',
+              letterSpacing: '0.12em',
               textTransform: 'uppercase',
             }}
           >
-            STUDIO ENVIRONMENT · 3D AVATAR ONLINE
+            BEESABATTINI CHAKRADHAR · 3D STUDIO
           </span>
         </div>
       </div>
 
-      {/* Floating Project Selector Monolith Labels on Screen */}
+      {/* TERA Spotlight Summary Card (Shown when Explore TERA is clicked) */}
+      {teraFocused && (
+        <div
+          style={{
+            position: 'absolute',
+            top: '4rem',
+            left: 'clamp(1rem, 3vw, 2rem)',
+            zIndex: 15,
+            maxWidth: '380px',
+            background: 'rgba(10, 11, 15, 0.9)',
+            backdropFilter: 'blur(14px)',
+            border: '1px solid rgba(229, 9, 20, 0.4)',
+            borderRadius: '10px',
+            padding: '1.2rem',
+            boxShadow: '0 20px 45px rgba(0, 0, 0, 0.75)',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.45rem' }}>
+            <span style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: '0.7rem', color: '#E50914', fontWeight: 800 }}>
+              TEAM DBMS PROJECT · FEATURED
+            </span>
+            <button
+              onClick={() => resetActionRef.current?.()}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: '#94A3B8',
+                fontSize: '0.75rem',
+                cursor: 'pointer',
+                padding: 0,
+              }}
+            >
+              Reset view
+            </button>
+          </div>
+          <h2 style={{ margin: '0 0 0.25rem 0', fontSize: '1.35rem', fontWeight: 800, color: '#FFFFFF' }}>
+            TERA
+          </h2>
+          <p style={{ margin: '0 0 0.7rem 0', fontSize: '0.86rem', color: '#CBD5E1', lineHeight: 1.5 }}>
+            {teraProject.description}
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+            {onOpenCaseStudy && (
+              <button
+                onClick={() => onOpenCaseStudy('/projects/tera')}
+                style={{
+                  background: '#E50914',
+                  color: '#FFFFFF',
+                  border: 'none',
+                  padding: '0.5rem 0.9rem',
+                  borderRadius: '5px',
+                  fontSize: '0.82rem',
+                  fontWeight: 700,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                  cursor: 'pointer',
+                }}
+              >
+                <span>Read case study</span>
+                <ArrowRight size={14} />
+              </button>
+            )}
+            {teraProject.demoUrl && (
+              <a
+                href={teraProject.demoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  background: 'rgba(255,255,255,0.08)',
+                  color: '#FFFFFF',
+                  border: '1px solid rgba(255,255,255,0.16)',
+                  padding: '0.5rem 0.85rem',
+                  borderRadius: '5px',
+                  fontSize: '0.82rem',
+                  fontWeight: 600,
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                }}
+              >
+                <ExternalLink size={13} />
+                <span>Prototype demo</span>
+              </a>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Clean, Uncluttered Bottom Control Bar */}
       <div
         style={{
           position: 'absolute',
-          bottom: '2.5rem',
+          bottom: '1.5rem',
           left: '50%',
           transform: 'translateX(-50%)',
-          zIndex: 10,
+          zIndex: 15,
           display: 'flex',
-          gap: '1rem',
+          alignItems: 'center',
+          gap: '0.65rem',
           flexWrap: 'wrap',
           justifyContent: 'center',
-          maxWidth: '90vw',
-          pointerEvents: 'auto',
+          maxWidth: '94vw',
+          background: 'rgba(10, 11, 15, 0.78)',
+          backdropFilter: 'blur(14px)',
+          border: '1px solid rgba(255, 255, 255, 0.1)',
+          borderRadius: '999px',
+          padding: '0.45rem 0.75rem',
         }}
       >
-        {projectsData.slice(0, 3).map((proj) => {
-          const isHovered = activeProjectHover === proj.id;
-          return (
-            <button
-              key={proj.id}
-              onClick={() => onSelectProject(proj)}
-              style={{
-                background: isHovered ? '#E50914' : 'rgba(20, 20, 24, 0.85)',
-                color: '#FFFFFF',
-                border: isHovered
-                  ? '1px solid #FF4D5E'
-                  : '1px solid rgba(255, 255, 255, 0.12)',
-                backdropFilter: 'blur(12px)',
-                borderRadius: '6px',
-                padding: '0.65rem 1.25rem',
-                cursor: 'pointer',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'flex-start',
-                textAlign: 'left',
-                boxShadow: isHovered
-                  ? '0 10px 30px rgba(229, 9, 20, 0.5)'
-                  : '0 4px 16px rgba(0, 0, 0, 0.6)',
-                transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
-                transform: isHovered ? 'translateY(-4px)' : 'none',
-              }}
-              aria-label={`Inspect ${proj.title} in 3D Gallery`}
-            >
-              <span
-                style={{
-                  fontFamily: 'var(--font-mono, monospace)',
-                  fontSize: '0.68rem',
-                  color: isHovered ? '#FFFFFF' : proj.accentColor || '#E50914',
-                  fontWeight: 800,
-                  letterSpacing: '0.08em',
-                  marginBottom: '0.15rem',
-                }}
-              >
-                {proj.category}
-              </span>
-              <strong style={{ fontSize: '0.88rem', fontWeight: 700 }}>
-                {proj.title}
-              </strong>
-            </button>
-          );
-        })}
+        <button
+          onClick={handleExploreTera}
+          disabled={isWalkingToTera}
+          style={{
+            background: '#E50914',
+            color: '#FFFFFF',
+            border: 'none',
+            borderRadius: '999px',
+            padding: '0.5rem 1.05rem',
+            fontSize: '0.82rem',
+            fontWeight: 700,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.4rem',
+            cursor: 'pointer',
+          }}
+        >
+          <Play size={13} fill="#FFF" />
+          <span>Explore TERA</span>
+        </button>
+
+        {onOpenCaseStudy && (
+          <button
+            onClick={() => onOpenCaseStudy('/projects/tera')}
+            style={pillBtnStyle}
+          >
+            <Sparkles size={13} color="#E50914" />
+            <span>TERA Case Study</span>
+          </button>
+        )}
+
+        <button
+          onClick={() => waveActionRef.current?.()}
+          style={pillBtnStyle}
+          title="Wave greeting"
+        >
+          <RotateCcw size={13} />
+          <span>Wave</span>
+        </button>
+
+        {onExploreProjects && (
+          <button onClick={onExploreProjects} style={pillBtnStyle}>
+            <Layers size={13} />
+            <span>Projects</span>
+          </button>
+        )}
+
+        {onViewResume && (
+          <button onClick={onViewResume} style={pillBtnStyle}>
+            <FileText size={13} />
+            <span>Resume</span>
+          </button>
+        )}
+
+        {onSwitchToClassic && (
+          <button onClick={onSwitchToClassic} style={pillBtnStyle}>
+            <Box size={13} />
+            <span>Classic View</span>
+          </button>
+        )}
       </div>
     </div>
   );
+};
+
+const pillBtnStyle: React.CSSProperties = {
+  background: 'rgba(255, 255, 255, 0.06)',
+  color: '#E2E8F0',
+  border: '1px solid rgba(255, 255, 255, 0.12)',
+  borderRadius: '999px',
+  padding: '0.46rem 0.9rem',
+  fontSize: '0.8rem',
+  fontWeight: 600,
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '0.35rem',
+  cursor: 'pointer',
 };

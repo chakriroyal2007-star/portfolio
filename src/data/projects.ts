@@ -2,8 +2,58 @@ import { Project } from '../types';
 
 export const projectsData: Project[] = [
   {
-    id: 'intervo-ai',
+    id: 'tera',
     numericId: 1,
+    title: 'TERA',
+    subtitle: 'Temporal Emergency Resource Allocation & Coordination Platform',
+    tagline: 'Every second matters.',
+    caseStudyPath: '/projects/tera',
+    category: 'TEAM DBMS PROJECT · EMERGENCY COORDINATION',
+    year: '2026',
+    matchScore: 'Featured Build',
+    ageRating: 'TEAM DBMS PROJECT',
+    duration: '6-Portal Full-Stack Prototype',
+    status: 'Interactive Prototype',
+    isFeatured: true,
+    accentColor: '#E50914',
+    image: '/assets/tera/operator-dashboard.png',
+    description:
+      'A prototype that brings incident reporting, ambulance assignment, and hospital handoff into one trackable case.',
+    longDescription:
+      'TERA explores how a control operator can coordinate an emergency from the first report to the final handoff. Built as a student DBMS prototype, it unifies incident location, callback details, reported patient count, responder updates, and hospital referral into a single Case ID and shared timeline across six role-specific portals.',
+    problem:
+      'During an emergency, the reporter, control operator, ambulance crew, and receiving hospital often hold fragmented pieces of information, with no single timeline showing who accepted responsibility or whether hospital capacity is confirmed.',
+    solution:
+      'Built a PostgreSQL-backed coordination platform with SQLAlchemy ORM, Alembic migrations, row-level locking for dispatch and bed reservations, voice-assisted intake, and six role-specific portals.',
+    architectureNotes:
+      'FastAPI + PostgreSQL (48 tables, 84 foreign keys, 23 check constraints, 23 Alembic migrations) with React + TypeScript frontend, Sarvam AI voice pipeline, and multi-provider routing (OSRM/Google/Mapbox/Haversine fallback).',
+    tradeoffs: [
+      'Used PostgreSQL SELECT ... FOR UPDATE row-level locking in strict order (incident -> mission -> referral -> capacity) to prevent double-dispatch and double-booking.',
+      'Persisted append-only audit and event logs with database triggers instead of mutable status fields alone.'
+    ],
+    challenges: [
+      'Modeling multi-patient referrals where one hospital can only accept partial capacity (e.g., 5 patients needing transport when a hospital can accept 2).',
+      'Ensuring voice-extracted incident details always pass through human confirmation before submission.'
+    ],
+    stack: ['PostgreSQL', 'SQLAlchemy', 'Alembic', 'FastAPI', 'React', 'TypeScript'],
+    features: [
+      'Public incident reporting with voice-assisted extraction & human draft confirmation',
+      'Control operator intake, verification, dispatch, and hospital referral',
+      'Ambulance responder acknowledgement and validated mission state transitions',
+      'Hospital capacity tracking, bed reservation, and handover confirmation'
+    ],
+    demoUrl: 'https://tera-project-dbms.vercel.app',
+    githubUrl: 'https://github.com/chakriroyal2007-star/TERA-2.O',
+    personaRelevance: {
+      recruiter: 'Demonstrates relational database engineering (PostgreSQL, Alembic, row-level locking), full-stack architecture, and end-to-end case study clarity.',
+      developer: 'Inspect the 48-table schema, SELECT ... FOR UPDATE concurrency control, 23 Alembic migrations, and TERA OPTIMA dispatch scoring.',
+      personal: 'Built as a team DBMS project exploring how structured data and clear workflows reduce coordination friction in emergencies.',
+      explorer: 'Explore the 3D Studio showcase or read the full engineering case study at /projects/tera.'
+    }
+  },
+  {
+    id: 'intervo-ai',
+    numericId: 2,
     title: 'INTERVO AI',
     subtitle: 'AI-Powered Technical Interview & Resume Evaluation Prototype',
     category: 'STUDENT PROJECT · APPLIED AI',

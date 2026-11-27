@@ -1,14 +1,32 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CinematicIntro } from './components/CinematicIntro';
 import { ProfileSelector } from './components/ProfileSelector';
 import { PortfolioHome } from './components/PortfolioHome';
+import { TeraCaseStudyPage } from './components/TeraCaseStudyPage';
 import { ProfileType } from './types';
 import { getSavedProfile, saveProfile } from './utils/storage';
 
 type AppStage = 'intro' | 'profiles' | 'portfolio';
 
 export function App() {
+  const [pathname, setPathname] = useState<string>(() =>
+    typeof window !== 'undefined' ? window.location.pathname : '/'
+  );
+
+  useEffect(() => {
+    const onPopState = () => setPathname(window.location.pathname);
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const navigateTo = (path: string) => {
+    if (typeof window !== 'undefined' && window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
+      setPathname(path);
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  };
   const [stage, setStage] = useState<AppStage>(() => {
     if (typeof window === 'undefined') return 'intro';
     try {
@@ -48,6 +66,17 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
     setStage('intro');
   };
+
+  if (pathname === '/projects/tera' || pathname === '/projects/tera/') {
+    return (
+      <TeraCaseStudyPage
+        onBackToPortfolio={() => {
+          setStage('portfolio');
+          navigateTo('/');
+        }}
+      />
+    );
+  }
 
   return (
     <div
@@ -103,6 +132,7 @@ export function App() {
               activeProfile={activeProfile}
               onSwitchProfile={handleSwitchProfile}
               onReplayIntro={handleReplayIntro}
+              onOpenCaseStudy={(path) => navigateTo(path)}
             />
           </motion.div>
         )}
